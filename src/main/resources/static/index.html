@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Traffic Jam Router</title>
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <style>
+        #map { height: 600px; width: 100%; }
+        body { font-family: sans-serif; margin: 20px; }
+        .info { padding: 10px; background: #eee; margin-bottom: 10px; }
+    </style>
+</head>
+<body>
+<h1>🚗 Smart Traffic Router</h1>
+<div class="info">
+    <b>Status:</b> <span id="status">Click on the map to set Start and End points.</span>
+</div>
+<div id="map"></div>
+
+<script>
+    var map = L.map('map').setView([43.7384, 7.4246], 14);
+    L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+        attribution: '© OpenStreetMap'
+    }).addTo(map);
+
+    var startMarker = null;
+    var endMarker = null;
+    var routeLine = null;
+    map.on('click', function(e) {
+        if (!startMarker) {
+            startMarker = L.marker(e.latlng).addTo(map).bindPopup("Start").openPopup();
+            document.getElementById('status').innerText = "Start set. Now click Destination.";
+        } else if (!endMarker) {
+            endMarker = L.marker(e.latlng).addTo(map).bindPopup("End").openPopup();
+            calculateRoute();
+        } else {
+            // Reset
+            map.removeLayer(startMarker);
+            map.removeLayer(endMarker);
+            if (routeLine) map.removeLayer(routeLine);
+            startMarker = L.marker(e.latlng).addTo(map);
+            endMarker = null;
+            document.getElementById('status').innerText = "Start reset. Click Destination.";
+        }
+    });
+    function calculateRoute() {
+        document.getElementById('status').innerText = "Calculating route...";
+
+        var url = `/route?fromLat=${startMarker.getLatLng().lat}&fromLon=${startMarker.getLatLng().lng}&toLat=${endMarker.getLatLng().lat}&toLon=${endMarker.getLatLng().lng}`;
+
+        fetch(url)
+            .then(response => response.json())
+            .then(data => {
+                if (data.error) {
+                    document.getElementById('status').innerText = "Error: " + data.error;
+                } else {
+                    // Draw the line
+                    if (routeLine) map.removeLayer(routeLine);
+                    routeLine = L.polyline(data.points, {color: 'blue', weight: 5}).addTo(map);
+                    map.fitBounds(routeLine.getBounds());
+
+                    document.getElementById('status').innerText =
+                        `✅ Route Found! Distance: ${data.distance}m, Time: ${data.time}s`;
+                }
+            })
+            .catch(err => {
+                console.error(err);
+                document.getElementById('status').innerText = "Connection Error!";
+            });
+    }
+</script>
+</body>
+</html>
